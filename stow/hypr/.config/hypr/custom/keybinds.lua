@@ -204,3 +204,7 @@ hl.bind("SUPER + SHIFT + M", hl.dsp.exec_cmd(HOME .. "/.local/bin/voice --toggle
 hl.bind("SUPER + CTRL + M", hl.dsp.exec_cmd(HOME .. "/.local/bin/voice --cancel"), { description = "Voice STT: Cancel recording" })
 hl.bind("SUPER + T", hl.dsp.exec_cmd(HOME .. "/.local/bin/voice --speak-selection"), { description = "Voice TTS: Speak selection" })
 -- voicemode end
+
+-- hypr-follow-share start
+pcall(dofile, HOME .. "/github_repo/hypr-follow-share/hyprland/hfs-keybinds.lua")
+-- hypr-follow-share end
