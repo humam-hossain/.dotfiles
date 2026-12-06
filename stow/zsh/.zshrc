@@ -99,6 +99,7 @@ export PATH="$HOME/.local/share/nvim/mason/bin:$PATH"
 
 # Added by Antigravity CLI installer
 export PATH="/home/pera/.local/bin:$PATH"
+export ANTIGRAVITY_CONFIG_DIR="$HOME/.gemini/antigravity-cli"
 
 
 # INFO: agentrouter
@@ -115,8 +116,7 @@ fpath=(~/.grok/completions/zsh $fpath)
 autoload -Uz compinit && compinit -C
 # <<< grok installer <<<
 
-# claude
-alias claude="TMPDIR=$HOME/.cache/claude-tmp claude --dangerously-skip-permissions"
+# claude: defined as a sandboxed function in ~/.config/agent-sandbox/agent-sandbox.zsh (sourced at the end)
 
 # INFO: Ephemeral jrnl + gocryptfs Setup (Zsh)
 export TMPDIR="/tmp"
@@ -151,3 +151,7 @@ alias jrnl=" j"
 task-left() {
   task calc "$1.due - now" | sed -E 's/P//; s/T/ /; s/([0-9]+[A-Z])/\1 /g; y/DHWMS/dhwms/' | xargs
 }
+
+# INFO: Coding agent sandbox (bubblewrap) + encrypted Claude token launcher
+# Keep this last so every agent's PATH entry is already set.
+[[ -r ~/.config/agent-sandbox/agent-sandbox.zsh ]] && source ~/.config/agent-sandbox/agent-sandbox.zsh

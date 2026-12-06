@@ -13,3 +13,4 @@ fi
 
 # Added by Antigravity CLI installer
 export PATH="/home/pera/.local/bin:$PATH"
+export ANTIGRAVITY_CONFIG_DIR="$HOME/.gemini/antigravity-cli"
