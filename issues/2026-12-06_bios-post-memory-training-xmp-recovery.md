@@ -18,7 +18,8 @@ The motherboard failed POST—almost certainly during memory training—and pres
 Key findings from Arch Linux verification after BIOS recovery:
 - **Memory is off the `2133 MT/s` fallback:** `dmidecode` confirms `Configured Memory Speed: 3200 MT/s` at `Configured Voltage: 1.35 V` (XMP DRAM voltage applied, multiplier/speed currently at `3200 MT/s` rather than `3600 MT/s`).
 - **UEFI boot order and Secure Boot are intact:** `systemd-boot` (`Boot0003* UEFI OS`) is #1 in `BootOrder` (`0003,0000,0004`), ahead of both `Windows Boot Manager` entries, and `Secure Boot` is `disabled`.
-- **Single-channel configuration detected:** Both `journalctl -b -k` (`DMI: Memory slots populated: 1/4`) and `dmidecode` report only `1× 16 GiB` DIMM installed (`Controller0-ChannelA-DIMM1`).
+- **Single-channel configuration confirmed:** Both `journalctl -b -k` (`DMI: Memory slots populated: 1/4`) and `dmidecode` report `1× 16 GiB` DIMM installed (`Controller0-ChannelA-DIMM1`), matching the physical single-stick setup.
+- **CPU power limits & cooling verified:** Motherboard `Auto` leaves Intel RAPL PL1/PL2 uncapped (`4095.0 W`), sustaining full all-core boost (`4091–4095 MHz` average across 20 threads, `112–119 W`, `69 °C` peak) over a 60 s `stress-ng` run and idling at `4.57–5.77 W` (`798–799 MHz`, `28–30 °C`).
 - **No hardware/MCE errors logged:** The current boot kernel log shows `RAS: Correctable Errors collector initialized` with no MCE, EDAC, or memory hardware errors, and `rtc0` kept accurate UTC time (`2026-12-06 08:31:34`).
 - **Full DRAM stress test and cold-boot CR2032 test are still pending** (unprivileged `memtester` hit `ulimit -l` = `8192` KiB and only locked `8 MB`).
 
@@ -89,6 +90,23 @@ Boot0004* Windows Boot Manager	HD(1,GPT,5f1324ae-e58a-47b4-9a78-f0510e7aafdd,0x8
 - **Idle CPU/board temps (`sensors`):** `Package id 0: +28.0°C`, cores `25–27°C`, `gigabyte_wmi` sensors `28–34°C`.
 - **Unprivileged `memtester 512M 1`:** Passed all subtests, **but** due to `ulimit -l` (`8192` KiB), `mlock` reduced the allocation down to `8MB (8388608 bytes)`—too small to validate DRAM beyond CPU cache.
 
+### D. CPU Power Limits, Sustained Turbo & Idle Efficiency (`intel-rapl` & `turbostat`)
+
+- **RAPL Power Limits (`/sys/class/powercap/intel-rapl:0/`):**
+  - `long_term` (PL1): `4095.0 W`
+  - `short_term` (PL2): `4095.0 W`
+  - `constraint_0_time_window_us` (Tau): `8.0 s`
+  - Gigabyte `Auto` leaves PL1/PL2 uncapped at the register maximum (`4095.0 W`), so no BIOS power-limit unlock is needed.
+- **60 s All-Core Load (`stress-ng --cpu 0 -t 60s` + `turbostat --Summary --quiet --show Busy%,Bzy_MHz,PkgTmp,PkgWatt -i 2`):**
+  - `Busy%` held `99.13–99.77%` across the full 60 s run (`94.17%` during ramp-down).
+  - `Bzy_MHz` stayed locked at `4091–4095 MHz` (20-thread average) with no drop-off past the 8 s Tau window, confirming zero power or thermal throttling.
+  - `PkgWatt` drew `112.16–119.13 W` under sustained load and returned to `6.94 W` (`3.20%` busy, `798 MHz`, `34 °C`) within seconds of stopping.
+  - `PkgTmp` peaked at `69 °C` (~31 °C below the `100 °C` thermal limit).
+- **Idle Scaling & Package C-States (`turbostat --Summary --quiet --show Busy%,Bzy_MHz,PkgTmp,Pkg%pc2,Pkg%pc6,Pkg%pc8,PkgWatt -i 2`):**
+  - `scaling_governor`: `powersave`; `energy_performance_preference`: `power` (`power-profiles-daemon` currently in `power-saver`; switching to `balanced` via `powerprofilesctl set balanced` is optional for snappier desktop bursts on AC).
+  - At idle (`1.59–2.88% Busy%`), clocks drop to `798–799 MHz` and `PkgWatt` settles at `4.57–5.77 W` (`28–30 °C`), bursting briefly to `4.2–4.68 GHz` (`25–44 W`) under interactive load.
+  - `Pkg%pc2`, `Pkg%pc6`, and `Pkg%pc8` remain `0.00%`: core C-states are active (confirmed by the `~5 W` idle draw), while deeper Package C-states are blocked—expected while `nvme_core.default_ps_max_latency_us=0` is kept in the kernel cmdline to prevent NVMe SSD dropouts (intentional stability trade-off; do not remove).
+
 ---
 
 ## 4. Remaining Verification Steps
@@ -121,5 +139,6 @@ Boot0004* Windows Boot Manager	HD(1,GPT,5f1324ae-e58a-47b4-9a78-f0510e7aafdd,0x8
    - If the RTC holds but memory falls back to `2133 MT/s`: set `Memory Boot Mode = Disable Fast Boot` and keep `3200 MT/s` (`Gear 1`) or use `Gear2` if testing `3600 MT/s`.
 
 3. **Hardware / Speed Checks (Optional)**
-   - **Slot count:** Confirm whether only one `16 GiB` stick is physically installed. If a 2-stick kit is installed, `Controller1-ChannelA-DIMM1` is undetected and needs reseating.
+   - **Slot count:** Single-channel `1× 16 GiB` physical configuration confirmed (`Controller0-ChannelA-DIMM1`).
+   - **Power profile (Optional):** `powerprofilesctl set balanced` if `power-saver` (`EPP=power`) feels sluggish on desktop bursts; leave `nvme_core.default_ps_max_latency_us=0` untouched.
    - **Target speed:** Current `3200 MT/s @ 1.35 V` is safe for Gear 1 on the i5-13500; only bump back to `3600 MT/s` if desired and re-run step 1 & 2.
