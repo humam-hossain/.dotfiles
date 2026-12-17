@@ -2,9 +2,15 @@
 return {
 	{
 		"vimpostor/vim-tpipeline",
-		event = "VimEnter",
-		config = function()
+		lazy = false,
+		init = function()
 			vim.g.tpipeline_autoembed = 1
+		end,
+		config = function()
+			-- Neovim 0.13 requires fillchar to be a single-width printable character;
+			-- vim-tpipeline sets "\x1f" (width 0) in tpipeline#initialize(), raising E5108.
+			-- Override after initialize() and before VimEnter triggers tpipeline#update().
+			vim.g.tpipeline_fillchar = " "
 		end,
 	},
 	{
